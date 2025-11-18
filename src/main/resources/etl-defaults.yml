@@ -1,0 +1,77 @@
+# Default ETL Settings
+# These apply when no specific table configuration exists
+
+defaults:
+  # Auto-discovery settings
+  autoDiscovery:
+    enabled: true
+    maxNestingDepth: 10              # Maximum depth for nested objects
+    maxArraySize: 10000              # Maximum array items to process
+
+  # Naming conventions
+  naming:
+    convertToSnakeCase: true         # Convert camelCase to snake_case
+    lowercaseColumns: true           # Lowercase all column names
+    maxColumnNameLength: 63          # PostgreSQL/DuckDB limit
+
+  # Data type inference
+  typeInference:
+    enabled: true
+    detectDates: true                # Auto-detect date formats
+    detectTimestamps: true           # Auto-detect timestamp formats
+    detectBooleans: true             # Auto-detect boolean strings
+    detectNumbers: true              # Auto-detect numeric strings
+
+  # Default transformations
+  transformations:
+    trimStrings: true                # Auto-trim all string values
+    removeEmptyStrings: false        # Convert empty strings to NULL
+    normalizeWhitespace: true        # Normalize whitespace to single space
+
+  # DuckDB defaults
+  duckdb:
+    compression: zstd                # Default compression
+    rowGroupSize: 100000             # Default row group size
+    createIndexes: true              # Auto-create indexes on ID columns
+    createForeignKeys: true          # Auto-create foreign keys
+
+  # CSV format
+  csv:
+    delimiter: ','
+    quoteChar: '"'
+    escapeChar: '"'
+    nullString: ''
+    dateFormat: 'YYYY-MM-DD'
+    timestampFormat: 'YYYY-MM-DD HH:MM:SS'
+
+  # Processing
+  processing:
+    batchSize: 1000
+    parallelism: 4
+    retryAttempts: 3
+    retryDelayMs: 1000
+
+# Simple table-level overrides (minimal config needed)
+tables:
+  # Just specify what's different from defaults
+  data_records:
+    sourceTable: data_records
+    jsonColumn: json_data
+    keyColumn: record_key
+    # Everything else uses defaults!
+
+    # Optional: Only configure what you need
+    fieldMappings:
+      # Only map fields that need special handling
+      email:
+        sourcePath: contactEmail
+        targetColumn: email
+        transformation: lowercase
+
+    # Optional: Override specific fields only
+    arrayFields:
+      # Only configure arrays that need special handling
+      orders:
+        sourcePath: orders
+        # DuckDB will auto-create: data_records_orders.csv
+        # With columns auto-discovered from JSON

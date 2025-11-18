@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: json-to-csv-etl-local
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/etldb}
+    username: ${DB_USERNAME:etluser}
+    password: ${DB_PASSWORD:etlpass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 10
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          batch_size: 50
+
+  # No Kafka configuration needed in local mode
+
+app:
+  etl:
+    batch-size: ${ETL_BATCH_SIZE:100}
+    output-directory: ${OUTPUT_DIRECTORY:./output}
+    file-buffer-size: 8192
+    max-retries: ${MAX_RETRIES:3}
+    scheduling:
+      enabled: ${SCHEDULING_ENABLED:true}
+      cron: "0 */5 * * * ?"  # Every 5 minutes for local testing
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.etl: DEBUG
+    org.springframework.retry: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

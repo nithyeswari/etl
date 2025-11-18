@@ -1,0 +1,155 @@
+# Data Dictionary
+# Standardizes data types, transformations, and business terms
+
+dataTypes:
+  email:
+    name: email
+    duckdbType: VARCHAR
+    format: "username@domain.com"
+    validationPattern: "^[A-Za-z0-9+_.-]+@(.+)$"
+    description: "Email address"
+    examples:
+      - "john.doe@example.com"
+      - "jane_smith@company.org"
+
+  phone_us:
+    name: phone_us
+    duckdbType: VARCHAR(20)
+    format: "+1-XXX-XXX-XXXX"
+    validationPattern: "^\\+?1?[-.]?\\(?([0-9]{3})\\)?[-.]?([0-9]{3})[-.]?([0-9]{4})$"
+    description: "US phone number"
+    examples:
+      - "+1-555-123-4567"
+      - "(555) 123-4567"
+
+  currency_usd:
+    name: currency_usd
+    duckdbType: DECIMAL(15,2)
+    format: "$X,XXX.XX"
+    description: "US Dollar amount"
+    examples:
+      - "1234.56"
+      - "1000000.00"
+
+  percentage:
+    name: percentage
+    duckdbType: DECIMAL(5,2)
+    format: "XX.XX"
+    description: "Percentage value (0-100)"
+    examples:
+      - "25.50"
+      - "100.00"
+
+  date_iso:
+    name: date_iso
+    duckdbType: DATE
+    format: "YYYY-MM-DD"
+    validationPattern: "^\\d{4}-\\d{2}-\\d{2}$"
+    description: "ISO 8601 date format"
+    examples:
+      - "2024-01-15"
+      - "2023-12-31"
+
+  timestamp_iso:
+    name: timestamp_iso
+    duckdbType: TIMESTAMP
+    format: "YYYY-MM-DDTHH:MM:SSZ"
+    validationPattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    description: "ISO 8601 timestamp"
+    examples:
+      - "2024-01-15T10:30:00Z"
+
+  postal_code_us:
+    name: postal_code_us
+    duckdbType: VARCHAR(10)
+    format: "XXXXX or XXXXX-XXXX"
+    validationPattern: "^\\d{5}(-\\d{4})?$"
+    description: "US ZIP code"
+    examples:
+      - "12345"
+      - "12345-6789"
+
+transformations:
+  uppercase:
+    name: uppercase
+    implementationClass: com.etl.transformation.UppercaseTransformation
+    description: "Convert text to uppercase"
+
+  lowercase:
+    name: lowercase
+    implementationClass: com.etl.transformation.LowercaseTransformation
+    description: "Convert text to lowercase"
+
+  trim:
+    name: trim
+    implementationClass: com.etl.transformation.TrimTransformation
+    description: "Remove leading and trailing whitespace"
+
+  phone_format:
+    name: phone_format
+    implementationClass: com.etl.transformation.PhoneFormatTransformation
+    description: "Format phone number to standard format"
+    parameters:
+      country: "US"
+      format: "+1-XXX-XXX-XXXX"
+
+  currency_format:
+    name: currency_format
+    implementationClass: com.etl.transformation.CurrencyFormatTransformation
+    description: "Format currency values"
+    parameters:
+      currency: "USD"
+      decimals: "2"
+
+  date_parse:
+    name: date_parse
+    implementationClass: com.etl.transformation.DateParseTransformation
+    description: "Parse and standardize date formats"
+    parameters:
+      inputFormat: "auto"
+      outputFormat: "YYYY-MM-DD"
+
+  name_standardize:
+    name: name_standardize
+    implementationClass: com.etl.transformation.NameStandardizeTransformation
+    description: "Standardize person names (Title Case, trim)"
+
+businessTerms:
+  customer_id:
+    name: customer_id
+    definition: "Unique identifier for a customer"
+    synonyms:
+      - "customerId"
+      - "customer_number"
+      - "account_id"
+    standardFieldName: customer_id
+
+  revenue:
+    name: revenue
+    definition: "Total revenue or sales amount"
+    synonyms:
+      - "sales"
+      - "income"
+      - "total_sales"
+    relatedTerms:
+      - "profit"
+      - "gross_revenue"
+    standardFieldName: revenue
+
+  employee_count:
+    name: employee_count
+    definition: "Number of employees"
+    synonyms:
+      - "headcount"
+      - "staff_count"
+      - "workforce_size"
+    standardFieldName: employee_count
+
+  headquarters:
+    name: headquarters
+    definition: "Primary business location or main office"
+    synonyms:
+      - "hq"
+      - "main_office"
+      - "corporate_office"
+    standardFieldName: headquarters_address

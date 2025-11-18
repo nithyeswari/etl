@@ -1,0 +1,138 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: json-to-csv-etl
+  labels:
+    app: json-to-csv-etl
+    version: v1
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: json-to-csv-etl
+  template:
+    metadata:
+      labels:
+        app: json-to-csv-etl
+        version: v1
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: etl-app
+          image: json-to-csv-etl:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: etl-config
+                  key: database.url
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: etl-secrets
+                  key: database.username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: etl-secrets
+                  key: database.password
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: etl-config
+                  key: kafka.bootstrap-servers
+            - name: KAFKA_CONSUMER_GROUP
+              value: "json-csv-etl-group"
+            - name: ETL_BATCH_SIZE
+              value: "1000"
+            - name: OUTPUT_DIRECTORY
+              value: "/app/output"
+            - name: JAVA_OPTS
+              value: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "2000m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: output-volume
+              mountPath: /app/output
+            - name: logs-volume
+              mountPath: /app/logs
+      volumes:
+        - name: output-volume
+          persistentVolumeClaim:
+            claimName: etl-output-pvc
+        - name: logs-volume
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: json-to-csv-etl-service
+  labels:
+    app: json-to-csv-etl
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http
+  selector:
+    app: json-to-csv-etl
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: etl-config
+data:
+  database.url: "jdbc:postgresql://postgres-service:5432/etldb"
+  kafka.bootstrap-servers: "kafka-service:9092"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: etl-secrets
+type: Opaque
+stringData:
+  database.username: "etluser"
+  database.password: "etlpass"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: etl-output-pvc
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 100Gi
+  storageClassName: standard

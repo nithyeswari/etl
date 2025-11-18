@@ -1,0 +1,163 @@
+# ETL Configuration
+# Defines how JSON data is extracted, transformed, and loaded
+
+tables:
+  # Example: Data Records Table
+  - sourceTable: data_records
+    jsonColumn: json_data
+    keyColumn: record_key
+    query: "SELECT id, record_key, json_data FROM data_records WHERE processed = false"
+    batchSize: 100
+
+    # Field mappings for main table
+    fieldMappings:
+      customerId:
+        sourcePath: customerId
+        targetColumn: customer_id
+        dataType: VARCHAR
+        transformation: trim
+
+      customerName:
+        sourcePath: customerName
+        targetColumn: customer_name
+        dataType: VARCHAR
+        transformation: trim
+
+      industry:
+        sourcePath: industry
+        targetColumn: industry
+        dataType: VARCHAR
+
+      annualRevenue:
+        sourcePath: annualRevenue
+        targetColumn: annual_revenue
+        dataType: DECIMAL(15,2)
+
+      employeeCount:
+        sourcePath: employeeCount
+        targetColumn: employee_count
+        dataType: INTEGER
+
+    # Nested object configurations
+    nestedObjects:
+      headquarters:
+        sourcePath: headquarters
+        targetTable: company_headquarters
+        fieldMappings:
+          street:
+            sourcePath: street
+            targetColumn: street
+            dataType: VARCHAR
+          city:
+            sourcePath: city
+            targetColumn: city
+            dataType: VARCHAR
+          state:
+            sourcePath: state
+            targetColumn: state
+            dataType: VARCHAR(2)
+            transformation: uppercase
+          zipCode:
+            sourcePath: zipCode
+            targetColumn: zip_code
+            dataType: VARCHAR(10)
+          country:
+            sourcePath: country
+            targetColumn: country
+            dataType: VARCHAR(3)
+            transformation: uppercase
+            defaultValue: USA
+
+        # Nested object within headquarters
+        nestedObjects:
+          coordinates:
+            sourcePath: coordinates
+            targetTable: headquarters_coordinates
+            fieldMappings:
+              latitude:
+                sourcePath: latitude
+                targetColumn: latitude
+                dataType: DECIMAL(10,8)
+              longitude:
+                sourcePath: longitude
+                targetColumn: longitude
+                dataType: DECIMAL(11,8)
+
+    # Array field configurations
+    arrayFields:
+      branches:
+        sourcePath: branches
+        targetTable: company_branches
+        includeIndex: true
+        itemMappings:
+          branchId:
+            sourcePath: branchId
+            targetColumn: branch_id
+            dataType: VARCHAR
+          city:
+            sourcePath: city
+            targetColumn: city
+            dataType: VARCHAR
+          employeeCount:
+            sourcePath: employeeCount
+            targetColumn: employee_count
+            dataType: INTEGER
+          established:
+            sourcePath: established
+            targetColumn: established_date
+            dataType: DATE
+
+      executives:
+        sourcePath: executives
+        targetTable: company_executives
+        includeIndex: false
+        itemMappings:
+          executiveId:
+            sourcePath: executiveId
+            targetColumn: executive_id
+            dataType: VARCHAR
+          firstName:
+            sourcePath: firstName
+            targetColumn: first_name
+            dataType: VARCHAR
+          lastName:
+            sourcePath: lastName
+            targetColumn: last_name
+            dataType: VARCHAR
+          title:
+            sourcePath: title
+            targetColumn: title
+            dataType: VARCHAR
+          email:
+            sourcePath: email
+            targetColumn: email
+            dataType: VARCHAR
+            validations:
+              - type: regex
+                pattern: "^[A-Za-z0-9+_.-]+@(.+)$"
+                message: "Invalid email format"
+          phone:
+            sourcePath: phone
+            targetColumn: phone
+            dataType: VARCHAR(20)
+          startDate:
+            sourcePath: startDate
+            targetColumn: start_date
+            dataType: DATE
+
+    # DuckDB specific configuration
+    duckdb:
+      primaryKey: customer_id
+      indexes:
+        - customer_name
+        - industry
+      foreignKeys:
+        - column: customer_id
+          referencedTable: company_headquarters
+          referencedColumn: parent_id
+        - column: customer_id
+          referencedTable: company_branches
+          referencedColumn: parent_id
+      tableProperties:
+        compression: zstd
+        row_group_size: "100000"

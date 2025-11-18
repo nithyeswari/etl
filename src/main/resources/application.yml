@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: json-to-csv-etl
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/etldb}
+    username: ${DB_USERNAME:etluser}
+    password: ${DB_PASSWORD:etlpass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # No JPA configuration - using lightweight JDBC for ETL
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:json-csv-etl-group}
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        spring.json.trusted.packages: "*"
+    listener:
+      ack-mode: manual
+      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:3}
+
+  # Jackson JSON configuration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: true
+    deserialization:
+      fail-on-unknown-properties: false
+
+# ETL Configuration
+etl:
+  # Output settings
+  output:
+    directory: ${ETL_OUTPUT_DIR:./output}
+    format: csv
+    include-headers: true
+
+  # Processing settings
+  processing:
+    parallelism: ${ETL_PARALLELISM:8}
+    batch-size: ${ETL_BATCH_SIZE:1000}
+    fetch-size: 100
+
+  # Data source defaults
+  datasource:
+    table-name: data_records
+    key-column: record_key
+    json-column: json_data
+    processed-column: processed
+
+  # Transformation settings
+  transformation:
+    type: flat  # flat or nested-arrays
+    delimiter: _
+    max-depth: 10
+    extract-nested-arrays: false
+
+  # Legacy app config for backward compatibility
+  scheduling:
+    enabled: ${SCHEDULING_ENABLED:true}
+    cron: ${SCHEDULING_CRON:0 0 2 * * ?}  # Daily at 2 AM
+
+  kafka:
+    topics:
+      data-extraction: data-extraction-topic
+      data-transformation: data-transformation-topic
+      file-writing: file-writing-topic
+      dead-letter: dead-letter-topic
+    partitions: 3
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:1}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    root: INFO
+    com.etl: DEBUG
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${LOG_FILE:/app/logs/application.log}
+    max-size: 100MB
+    max-history: 30

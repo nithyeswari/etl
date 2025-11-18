@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'spring-boot-etl'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['etl-app:8080']
+        labels:
+          application: 'json-to-csv-etl'
+          environment: 'production'
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

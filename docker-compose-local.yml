@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: etl-postgres-local
+    environment:
+      POSTGRES_DB: etldb
+      POSTGRES_USER: etluser
+      POSTGRES_PASSWORD: etlpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-local-data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./src/main/resources/schema-postgresql.sql:/docker-entrypoint-initdb.d/02-schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U etluser -d etldb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - etl-local-network
+
+  # Spring Boot ETL Application (Local Mode - No Kafka)
+  etl-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: etl-app-local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      # Spring Profile
+      SPRING_PROFILES_ACTIVE: local
+
+      # Database configuration
+      DB_URL: jdbc:postgresql://postgres:5432/etldb
+      DB_USERNAME: etluser
+      DB_PASSWORD: etlpass
+
+      # Application configuration
+      ETL_BATCH_SIZE: 100
+      OUTPUT_DIRECTORY: /app/output
+      FILE_BUFFER_SIZE: 8192
+      MAX_RETRIES: 3
+      SCHEDULING_ENABLED: "true"
+      SCHEDULING_CRON: "0 */5 * * * ?"
+
+      # Logging
+      LOG_FILE: /app/logs/application.log
+
+      # JVM Options
+      JAVA_OPTS: >-
+        -XX:+UseContainerSupport
+        -XX:MaxRAMPercentage=75.0
+    volumes:
+      - etl-local-output:/app/output
+      - etl-local-logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - etl-local-network
+    restart: unless-stopped
+
+networks:
+  etl-local-network:
+    driver: bridge
+
+volumes:
+  postgres-local-data:
+  etl-local-output:
+  etl-local-logs:

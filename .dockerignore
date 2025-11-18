@@ -1,0 +1,17 @@
+target/
+!target/*.jar
+.git
+.gitignore
+*.md
+.mvn
+mvnw
+mvnw.cmd
+test-output/
+logs/
+*.log
+.idea
+.vscode
+*.iml
+.DS_Store
+docker-compose.yml
+Dockerfile
